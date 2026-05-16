@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% block title %}Главная · Ravenol CRM{% endblock %}
+
+{% block content %}
+  <div class="row g-3 align-items-stretch">
+    <div class="col-12">
+      <div class="card card-dark">
+        <div class="card-body">
+          <form class="row g-2" method="get" action="{{ url_for('main.dashboard') }}">
+            <div class="col-12 col-sm-9">
+              <input class="form-control form-control-lg" name="q" value="{{ q }}" placeholder="Поиск по ФИО или госномеру">
+            </div>
+            <div class="col-12 col-sm-3 d-grid">
+              <button class="btn btn-danger btn-lg">Найти</button>
+            </div>
+          </form>
+          {% if q %}
+            <div class="mt-3">
+              <div class="d-flex justify-content-between align-items-center">
+                <div class="text-secondary">Результаты поиска (до 50)</div>
+                <a class="btn btn-outline-light btn-sm" href="{{ url_for('main.dashboard') }}">Сбросить</a>
+              </div>
+              <div class="list-group list-group-dark mt-2">
+                {% for c in search_results %}
+                  <a class="list-group-item list-group-item-action" href="{{ url_for('main.client_profile', client_id=c.id) }}">
+                    <div class="d-flex justify-content-between">
+                      <div class="fw-semibold">{{ c.fio }}</div>
+                      <div class="text-secondary">{{ c.license_plate or "—" }}</div>
+                    </div>
+                    <div class="small text-secondary">
+                      {{ c.car_brand or "" }} {{ c.car_model or "" }} · пробег: {{ c.current_mileage or "—" }} км
+                    </div>
+                  </a>
+                {% else %}
+                  <div class="list-group-item">Ничего не найдено.</div>
+                {% endfor %}
+              </div>
+            </div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    <div class="col-12 col-lg-6">
+      <div class="card card-dark h-100">
+        <div class="card-header d-flex justify-content-between align-items-center">
+          <div class="fw-bold">Последние клиенты</div>
+          <a class="btn btn-outline-light btn-sm" href="{{ url_for('main.clients_list') }}">Все</a>
+        </div>
+        <div class="list-group list-group-dark list-group-flush">
+          {% for c in recent_clients %}
+            <a class="list-group-item list-group-item-action" href="{{ url_for('main.client_profile', client_id=c.id) }}">
+              <div class="d-flex justify-content-between">
+                <div class="fw-semibold">{{ c.fio }}</div>
+                <div class="text-secondary">{{ c.license_plate or "—" }}</div>
+              </div>
+              <div class="small text-secondary">
+                {{ c.car_brand or "" }} {{ c.car_model or "" }} · {{ c.engine or "двигатель —" }} · пробег: {{ c.current_mileage or "—" }} км
+              </div>
+            </a>
+          {% else %}
+            <div class="list-group-item">Пока нет клиентов. Добавьте первого.</div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+
+    <div class="col-12 col-lg-6">
+      <div class="card card-dark h-100">
+        <div class="card-header">
+          <div class="fw-bold">Скоро замена</div>
+          <div class="small text-secondary">Условие: next ≤ текущий пробег + 1000 км</div>
+        </div>
+        <div class="list-group list-group-dark list-group-flush">
+          {% for item in soon %}
+            {% set c = item.client %}
+            {% set s = item.service %}
+            <a class="list-group-item list-group-item-action" href="{{ url_for('main.client_profile', client_id=c.id) }}">
+              <div class="d-flex justify-content-between align-items-center">
+                <div class="fw-semibold">{{ c.fio }}</div>
+                <span class="badge text-bg-danger">до {{ s.next_recommended_mileage }} км</span>
+              </div>
+              <div class="small text-secondary">
+                {{ c.license_plate or "—" }} · текущий: {{ c.current_mileage }} км · последний визит: {{ s.service_date.strftime("%d.%m.%Y") }}
+              </div>
+            </a>
+          {% else %}
+            <div class="list-group-item">Нет авто “на подходе”.</div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+{% endblock %}

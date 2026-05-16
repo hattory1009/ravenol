@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}{{ client.fio }} · Ravenol CRM{% endblock %}
+
+{% block content %}
+  <div class="d-flex flex-column flex-sm-row gap-2 justify-content-between align-items-start align-items-sm-center mb-3">
+    <div>
+      <div class="h4 mb-1">{{ client.fio }}</div>
+      <div class="text-secondary">
+        {{ client.license_plate or "—" }} · {{ client.car_brand or "" }} {{ client.car_model or "" }} · {{ client.engine or "двигатель —" }}
+      </div>
+      <div class="small text-secondary">Текущий пробег: <span class="text-light fw-semibold">{{ client.current_mileage or "—" }}</span> км</div>
+    </div>
+    <div class="d-grid d-sm-flex gap-2">
+      <a class="btn btn-outline-light" href="{{ url_for('main.client_edit', client_id=client.id) }}">Редактировать данные</a>
+      <a class="btn btn-danger" href="{{ url_for('main.client_service_new', client_id=client.id) }}">Добавить замену</a>
+      <form method="post" action="{{ url_for('main.client_delete', client_id=client.id) }}" onsubmit="return confirm('Удалить клиента? История обслуживания тоже будет удалена.');">
+        <button class="btn btn-outline-danger">Удалить</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="row g-3">
+    <div class="col-12 col-lg-5">
+      <div class="card card-dark">
+        <div class="card-header fw-bold">Данные</div>
+        <div class="card-body">
+          <div class="row g-2 small">
+            <div class="col-6 text-secondary">Телефон</div><div class="col-6">{{ client.phone or "—" }}</div>
+            <div class="col-6 text-secondary">Кузов</div><div class="col-6">{{ client.body_type or "—" }}</div>
+            <div class="col-6 text-secondary">Год</div><div class="col-6">{{ client.year or "—" }}</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-12 col-lg-7">
+      <div class="card card-dark">
+        <div class="card-header">
+          <div class="fw-bold">История обслуживания</div>
+        </div>
+        <div class="list-group list-group-dark list-group-flush">
+          {% for s in client.service_history %}
+            <div class="list-group-item">
+              <div class="d-flex justify-content-between align-items-start">
+                <div>
+                  <div class="fw-semibold">{{ s.service_date.strftime("%d.%m.%Y") }} · {{ s.mileage_at_service }} км</div>
+                  <div class="small text-secondary">
+                    Масло: {{ s.oil.name if s.oil else "—" }}
+                    {% if s.oil and s.oil.viscosity %} ({{ s.oil.viscosity }}){% endif %}
+                  </div>
+                  <div class="small text-secondary">
+                    Фильтры:
+                    {% if s.filters %}
+                      {{ s.filters | map(attribute='name') | join(', ') }}
+                    {% else %}
+                      —
+                    {% endif %}
+                  </div>
+                  {% if s.master_note %}
+                    <div class="small text-secondary">Примечание: {{ s.master_note }}</div>
+                  {% endif %}
+                </div>
+                <div class="text-end">
+                  <div class="badge text-bg-danger">след. до {{ s.next_recommended_mileage }} км</div>
+                </div>
+              </div>
+            </div>
+          {% else %}
+            <div class="list-group-item">История пустая. Добавьте первую замену.</div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+{% endblock %}

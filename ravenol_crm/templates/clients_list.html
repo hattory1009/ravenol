@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Клиенты · Ravenol CRM{% endblock %}
+
+{% block content %}
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+      <div class="h4 mb-0">Клиенты</div>
+      <div class="text-secondary small">Показано до 200 записей</div>
+    </div>
+    <a class="btn btn-danger" href="{{ url_for('main.client_new') }}">+ Новый клиент</a>
+  </div>
+
+  <div class="card card-dark mb-3">
+    <div class="card-body">
+      <form method="get" action="{{ url_for('main.clients_list') }}" class="row g-2">
+        <div class="col-12 col-sm-9">
+          <input class="form-control" name="q" value="{{ q }}" placeholder="Поиск по ФИО или госномеру">
+        </div>
+        <div class="col-12 col-sm-3 d-grid">
+          <button class="btn btn-outline-light">Поиск</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="list-group list-group-dark">
+    {% for c in clients %}
+      <a class="list-group-item list-group-item-action" href="{{ url_for('main.client_profile', client_id=c.id) }}">
+        <div class="d-flex justify-content-between">
+          <div class="fw-semibold">{{ c.fio }}</div>
+          <div class="text-secondary">{{ c.license_plate or "—" }}</div>
+        </div>
+        <div class="small text-secondary">
+          {{ c.car_brand or "" }} {{ c.car_model or "" }} · {{ c.engine or "двигатель —" }} · пробег: {{ c.current_mileage or "—" }} км
+        </div>
+      </a>
+    {% else %}
+      <div class="list-group-item">Пока нет клиентов.</div>
+    {% endfor %}
+  </div>
+{% endblock %}

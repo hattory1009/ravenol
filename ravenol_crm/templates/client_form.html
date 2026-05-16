@@ -1,0 +1,326 @@
+{% extends "base.html" %}
+{% set is_new = (form_mode == 'new') %}
+{% set is_edit_only = (form_mode == 'edit_only') %}
+{% set is_service = (form_mode == 'service') %}
+
+{% macro client_fields_card() %}
+  <div class="card card-dark">
+    <div class="card-header fw-bold">Клиент + авто</div>
+    <div class="card-body">
+      <div class="row g-2">
+        <div class="col-12">
+          <label class="form-label">ФИО *</label>
+          <input class="form-control" name="fio" value="{{ client.fio if client else '' }}" required>
+        </div>
+        <div class="col-12 col-sm-6">
+          <label class="form-label">Телефон</label>
+          <input class="form-control" name="phone" value="{{ client.phone if client else '' }}" placeholder="+82 … / +7 …">
+        </div>
+        <div class="col-12 col-sm-6">
+          <label class="form-label">Госномер</label>
+          <input class="form-control text-uppercase" name="license_plate" value="{{ client.license_plate if client else '' }}" placeholder="12가3456">
+        </div>
+        <div class="col-6">
+          <label class="form-label">Марка</label>
+          <input class="form-control" name="car_brand" value="{{ client.car_brand if client else '' }}">
+        </div>
+        <div class="col-6">
+          <label class="form-label">Модель</label>
+          <input class="form-control" name="car_model" value="{{ client.car_model if client else '' }}">
+        </div>
+        <div class="col-12 col-sm-6">
+          <label class="form-label">Двигатель (код)</label>
+          <input class="form-control" name="engine" value="{{ client.engine if client else '' }}" placeholder="2ZR-FE">
+        </div>
+        <div class="col-6 col-sm-3">
+          <label class="form-label">Кузов</label>
+          <input class="form-control" name="body_type" value="{{ client.body_type if client else '' }}" placeholder="седан">
+        </div>
+        <div class="col-6 col-sm-3">
+          <label class="form-label">Год</label>
+          <input class="form-control" name="year" value="{{ client.year if client and client.year else '' }}" inputmode="numeric">
+        </div>
+        <div class="col-12">
+          <label class="form-label">Текущий пробег, км *</label>
+          <input class="form-control" name="current_mileage" value="{{ client.current_mileage if client and client.current_mileage is not none else '' }}" inputmode="numeric" required>
+          <div class="form-text text-secondary">
+            {% if is_new %}Для первой замены и «Скоро замена».
+            {% elif is_edit_only %}Можно изменить пробег без новой записи в историю.
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+{% endmacro %}
+
+{% macro service_card(show_visit_mileage=False) %}
+  <div class="card card-dark">
+    <div class="card-header fw-bold">
+      {% if show_visit_mileage %}Замена (жидкость + фильтры){% else %}Новая замена (ServiceHistory){% endif %}
+    </div>
+    <div class="card-body">
+      <div class="row g-2">
+        {% if show_visit_mileage %}
+          <div class="col-12">
+            <label class="form-label">Пробег на визите, км *</label>
+            <input class="form-control" name="current_mileage" value="{{ client.current_mileage if client.current_mileage is not none else '' }}" inputmode="numeric" required>
+            <div class="form-text text-secondary">Сохраняется как текущий пробег клиента и как пробег в записи замены.</div>
+          </div>
+        {% endif %}
+        <div class="col-12 col-sm-6">
+          <label class="form-label">Дата визита</label>
+          <input type="date" class="form-control" name="service_date" value="{{ service_date }}">
+        </div>
+        <div class="col-12 col-sm-6">
+          <label class="form-label">Тип жидкости *</label>
+          <select class="form-select" id="oilType" required>
+            <option value="motor" selected>Моторное масло</option>
+            <option value="transmission">Трансмиссия</option>
+            <option value="antifreeze">Антифриз</option>
+          </select>
+        </div>
+        <div class="col-12">
+          <label class="form-label">Поиск по каталогу</label>
+          <input class="form-control" id="oilSearch" placeholder="Например: 0W-20 / TTC Protect / ATF">
+        </div>
+        <div class="col-12">
+          <label class="form-label">Позиция каталога *</label>
+          <select class="form-select" name="oil_id" id="oilSelect" required>
+            <option value="" selected disabled>Начните ввод для поиска…</option>
+          </select>
+          <div class="form-text text-secondary">Поиск по названию и вязкости.</div>
+        </div>
+        <div class="col-12 border-top border-secondary pt-3 mt-2">
+          <label class="form-label fw-semibold">Фильтры — нажмите кнопку, чтобы выбрать / снять</label>
+          <div id="filterHiddenWrap"></div>
+          <div id="filterChips" class="d-flex flex-wrap gap-2 mb-3"></div>
+          <div class="mb-3">
+            <div class="small text-secondary mb-1">Масляные фильтры</div>
+            <input type="search" class="form-control form-control-sm mb-2" id="filterSearchOil" placeholder="Поиск по VIC/OEM или названию…" autocomplete="off">
+            <div class="filter-results" id="filterResultsOil" aria-live="polite"></div>
+          </div>
+          <div class="mb-3">
+            <div class="small text-secondary mb-1">Воздушные фильтры</div>
+            <input type="search" class="form-control form-control-sm mb-2" id="filterSearchAir" placeholder="Поиск по VIC/OEM или названию…" autocomplete="off">
+            <div class="filter-results" id="filterResultsAir" aria-live="polite"></div>
+          </div>
+          <div class="mb-0">
+            <div class="small text-secondary mb-1">Салонные фильтры</div>
+            <input type="search" class="form-control form-control-sm mb-2" id="filterSearchCabin" placeholder="Поиск по VIC/OEM или названию…" autocomplete="off">
+            <div class="filter-results" id="filterResultsCabin" aria-live="polite"></div>
+          </div>
+        </div>
+        <div class="col-12">
+          <label class="form-label">Примечание мастера</label>
+          <textarea class="form-control" name="master_note" rows="3" placeholder="Например: клиент просил проверить течь / заметили шум..."></textarea>
+        </div>
+      </div>
+    </div>
+  </div>
+{% endmacro %}
+
+{% block title %}
+  {% if is_new %}Новый клиент{% elif is_edit_only %}Редактирование данных{% elif is_service %}Новая замена{% else %}Клиент{% endif %} · Ravenol CRM
+{% endblock %}
+
+{% block content %}
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <div class="h4 mb-0">
+      {% if is_new %}Новый клиент + первая замена{% elif is_edit_only %}Редактирование данных клиента{% elif is_service %}Новая замена{% endif %}
+    </div>
+    {% if client %}
+      <a class="btn btn-outline-light" href="{{ url_for('main.client_profile', client_id=client.id) }}">Назад к карточке</a>
+    {% endif %}
+  </div>
+
+  {% if is_service %}
+    <div class="card card-dark mb-3">
+      <div class="card-body py-2 small text-secondary">
+        <span class="text-light fw-semibold">{{ client.fio }}</span>
+        · {{ client.license_plate or "—" }}
+        · {{ client.car_brand or "" }} {{ client.car_model or "" }}
+        {% if client.engine %} · {{ client.engine }}{% endif %}
+      </div>
+    </div>
+  {% endif %}
+
+  {% if is_new %}
+  <form method="post" action="{{ url_for('main.client_create') }}">
+    <div class="row g-3">
+      <div class="col-12 col-lg-6">
+        {{ client_fields_card() }}
+      </div>
+      <div class="col-12 col-lg-6">
+        {{ service_card(show_visit_mileage=False) }}
+        <div class="d-grid mt-3">
+          <button class="btn btn-danger btn-lg" type="submit">Сохранить</button>
+        </div>
+      </div>
+    </div>
+  </form>
+
+  {% elif is_edit_only %}
+  <form method="post" action="{{ url_for('main.client_update_only', client_id=client.id) }}">
+    <div class="row g-3">
+      <div class="col-12 col-lg-8">
+        {{ client_fields_card() }}
+        <div class="d-grid mt-3">
+          <button class="btn btn-danger btn-lg" type="submit">Сохранить данные клиента</button>
+        </div>
+      </div>
+    </div>
+  </form>
+
+  {% elif is_service %}
+  <form method="post" action="{{ url_for('main.client_add_service', client_id=client.id) }}">
+    <div class="row g-3">
+      <div class="col-12 col-lg-8">
+        {{ service_card(show_visit_mileage=True) }}
+        <div class="d-grid mt-3">
+          <button class="btn btn-danger btn-lg" type="submit">Зафиксировать замену</button>
+        </div>
+      </div>
+    </div>
+  </form>
+  {% endif %}
+
+  {% if is_new or is_service %}
+  <script>
+    (function () {
+      const oilType = document.getElementById('oilType');
+      const oilSearch = document.getElementById('oilSearch');
+      const oilSelect = document.getElementById('oilSelect');
+      const hiddenWrap = document.getElementById('filterHiddenWrap');
+      const chipsEl = document.getElementById('filterChips');
+      const filterSearchOil = document.getElementById('filterSearchOil');
+      const filterSearchAir = document.getElementById('filterSearchAir');
+      const filterSearchCabin = document.getElementById('filterSearchCabin');
+      const filterResultsOil = document.getElementById('filterResultsOil');
+      const filterResultsAir = document.getElementById('filterResultsAir');
+      const filterResultsCabin = document.getElementById('filterResultsCabin');
+      const selectedFilters = new Map();
+
+      function debounce(fn, ms) {
+        let t = null;
+        return function (...args) {
+          clearTimeout(t);
+          t = setTimeout(() => fn.apply(this, args), ms);
+        };
+      }
+
+      function syncFilterHiddensAndChips() {
+        hiddenWrap.innerHTML = '';
+        for (const id of selectedFilters.keys()) {
+          const inp = document.createElement('input');
+          inp.type = 'hidden';
+          inp.name = 'filter_ids';
+          inp.value = String(id);
+          hiddenWrap.appendChild(inp);
+        }
+        chipsEl.innerHTML = '';
+        for (const [id, f] of selectedFilters) {
+          const wrap = document.createElement('span');
+          wrap.className = 'filter-chip badge text-bg-secondary d-inline-flex align-items-center gap-1 py-2 px-2';
+          const lbl = document.createElement('span');
+          const oem = f.oem_number ? ` · ${f.oem_number}` : '';
+          lbl.textContent = `[${f.filter_type}] ${f.name}${oem}`;
+          const rm = document.createElement('button');
+          rm.type = 'button';
+          rm.className = 'btn-close btn-sm m-0';
+          rm.setAttribute('aria-label', 'Убрать');
+          rm.addEventListener('click', () => {
+            selectedFilters.delete(id);
+            syncFilterHiddensAndChips();
+            loadFilterGroup('oil');
+            loadFilterGroup('air');
+            loadFilterGroup('cabin');
+          });
+          wrap.appendChild(lbl);
+          wrap.appendChild(rm);
+          chipsEl.appendChild(wrap);
+        }
+      }
+
+      function renderFilterButtons(containerEl, items, groupType) {
+        containerEl.innerHTML = '';
+        if (!items.length) {
+          containerEl.innerHTML = '<div class="text-secondary small px-1">Ничего не найдено. Уточните поиск.</div>';
+          return;
+        }
+        for (const f of items) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'btn btn-sm btn-outline-light filter-pick-btn mb-1 me-1';
+          const oem = f.oem_number ? ` · ${f.oem_number}` : '';
+          btn.textContent = `${f.name}${oem}`;
+          if (selectedFilters.has(f.id)) btn.classList.add('active');
+          btn.addEventListener('click', () => {
+            if (selectedFilters.has(f.id)) selectedFilters.delete(f.id);
+            else selectedFilters.set(f.id, f);
+            syncFilterHiddensAndChips();
+            renderFilterButtons(containerEl, items, groupType);
+          });
+          containerEl.appendChild(btn);
+        }
+      }
+
+      async function loadFilterGroup(ft) {
+        const qInput = ft === 'oil' ? filterSearchOil : ft === 'air' ? filterSearchAir : filterSearchCabin;
+        const box = ft === 'oil' ? filterResultsOil : ft === 'air' ? filterResultsAir : filterResultsCabin;
+        const q = qInput.value.trim();
+        const url = new URL("{{ url_for('main.api_filters') }}", window.location.origin);
+        url.searchParams.set('type', ft);
+        if (q) url.searchParams.set('q', q);
+        url.searchParams.set('limit', '80');
+        const res = await fetch(url.toString(), { headers: { Accept: 'application/json' } });
+        const data = await res.json();
+        renderFilterButtons(box, data, ft);
+      }
+
+      const debOil = debounce(() => loadFilterGroup('oil'), 280);
+      const debAir = debounce(() => loadFilterGroup('air'), 280);
+      const debCabin = debounce(() => loadFilterGroup('cabin'), 280);
+
+      filterSearchOil.addEventListener('input', debOil);
+      filterSearchAir.addEventListener('input', debAir);
+      filterSearchCabin.addEventListener('input', debCabin);
+
+      async function loadOils() {
+        const t = oilType.value;
+        const q = oilSearch.value.trim();
+        const url = new URL("{{ url_for('main.api_oils') }}", window.location.origin);
+        url.searchParams.set('type', t);
+        if (q) url.searchParams.set('q', q);
+        const res = await fetch(url.toString(), { headers: { Accept: 'application/json' } });
+        const data = await res.json();
+        oilSelect.innerHTML = '';
+        const placeholder = document.createElement('option');
+        placeholder.value = '';
+        placeholder.disabled = true;
+        placeholder.selected = true;
+        placeholder.textContent = data.length ? 'Выберите позицию…' : 'Ничего не найдено';
+        oilSelect.appendChild(placeholder);
+        for (const o of data) {
+          const opt = document.createElement('option');
+          opt.value = String(o.id);
+          const visc = o.viscosity ? ` · ${o.viscosity}` : '';
+          opt.textContent = `${o.name}${visc} · ${o.interval_km}км`;
+          oilSelect.appendChild(opt);
+        }
+      }
+
+      const loadOilsDebounced = debounce(loadOils, 250);
+
+      oilType.addEventListener('change', () => { oilSelect.value = ''; loadOils(); });
+      oilSearch.addEventListener('input', loadOilsDebounced);
+
+      loadOils();
+      syncFilterHiddensAndChips();
+      loadFilterGroup('oil');
+      loadFilterGroup('air');
+      loadFilterGroup('cabin');
+    })();
+  </script>
+  {% endif %}
+{% endblock %}

@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Вход · Ravenol CRM{% endblock %}
+
+{% block content %}
+  <div class="row justify-content-center">
+    <div class="col-12 col-sm-10 col-md-6 col-lg-4">
+      <div class="card card-dark">
+        <div class="card-header fw-bold">Вход</div>
+        <div class="card-body">
+          <form method="post" action="{{ url_for('main.login_post') }}">
+            <input type="hidden" name="next" value="{{ next }}">
+            <div class="mb-3">
+              <label class="form-label">Пароль</label>
+              <input type="password" class="form-control" name="password" autofocus required>
+              <div class="form-text text-secondary">Доступ для мастера СТО.</div>
+            </div>
+            <div class="d-grid">
+              <button class="btn btn-danger btn-lg">Войти</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+{% endblock %}
+

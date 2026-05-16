@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}Админка фильтров · Ravenol CRM{% endblock %}
+
+{% block content %}
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+      <div class="h4 mb-0">Каталог фильтров</div>
+      <div class="small text-secondary">Предзаполнено Toyota + можно добавлять вручную</div>
+    </div>
+  </div>
+
+  <div class="row g-3">
+    <div class="col-12 col-lg-5">
+      <div class="card card-dark">
+        <div class="card-header fw-bold">Добавить фильтр</div>
+        <div class="card-body">
+          <form method="post" action="{{ url_for('main.admin_filters_add') }}" class="row g-2">
+            <div class="col-12">
+              <label class="form-label">Название *</label>
+              <input class="form-control" name="name" required>
+            </div>
+            <div class="col-12 col-sm-6">
+              <label class="form-label">Тип *</label>
+              <select class="form-select" name="filter_type" required>
+                <option value="oil">oil</option>
+                <option value="air">air</option>
+                <option value="cabin">cabin</option>
+              </select>
+            </div>
+            <div class="col-12 col-sm-6">
+              <label class="form-label">OEM номер</label>
+              <input class="form-control" name="oem_number">
+            </div>
+            <div class="col-12">
+              <label class="form-label">Применимый двигатель</label>
+              <input class="form-control" name="applicable_engine" placeholder="2ZR-FE/FAE/FXE">
+            </div>
+            <div class="col-12 col-sm-6">
+              <label class="form-label">Интервал, км *</label>
+              <input class="form-control" name="interval_km" inputmode="numeric" required>
+            </div>
+            <div class="col-12 d-grid">
+              <button class="btn btn-danger">Добавить</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-12 col-lg-7">
+      <div class="card card-dark">
+        <div class="card-header fw-bold">Список фильтров ({{ filters|length }})</div>
+        <div class="table-responsive">
+          <table class="table table-dark table-striped table-hover align-middle mb-0">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Тип</th>
+                <th>Название</th>
+                <th>OEM</th>
+                <th>Engine</th>
+                <th>Интервал</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for f in filters %}
+                <tr>
+                  <td class="text-secondary">{{ f.id }}</td>
+                  <td><span class="badge text-bg-secondary">{{ f.filter_type }}</span></td>
+                  <td>{{ f.name }}</td>
+                  <td class="text-secondary">{{ f.oem_number or "—" }}</td>
+                  <td class="text-secondary">{{ f.applicable_engine or "—" }}</td>
+                  <td class="text-secondary">{{ f.interval_km }} км</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+{% endblock %}
